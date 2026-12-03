@@ -10,19 +10,24 @@ import { app } from '../app.js';
 
 const T = () => L.timer;
 export const tLeft = () => { const t = T(); return t.endAt ? Math.max(0, Math.round((t.endAt - Date.now()) / 1000)) : t.left; };
-const tTotal = () => T().mins[T().mode] * 60;
+const tTotal = () => T().mins[T().mode] * 60 + (T().extra || 0);
 function tStart() { const t = T(); if (t.endAt) return; if (t.left <= 0) t.left = tTotal(); t.endAt = Date.now() + t.left * 1000; save(true); app.render(); }
 function tPause() { const t = T(); if (!t.endAt) return; t.left = tLeft(); t.endAt = null; save(true); app.render(); }
-function tReset() { const t = T(); t.endAt = null; t.left = tTotal(); save(true); app.render(); }
-function tMode(m) { const t = T(); t.mode = m; t.endAt = null; t.left = tTotal(); save(true); app.render(); }
+function tReset() { const t = T(); t.endAt = null; t.extra = 0; t.left = tTotal(); save(true); app.render(); }
+function tMode(m) { const t = T(); t.mode = m; t.endAt = null; t.extra = 0; t.left = tTotal(); save(true); app.render(); }
 function tFinish() {
   const t = T(), doneS = tTotal() - tLeft(), wasFocus = t.mode === 'focus';
   if (wasFocus && doneS >= 60) logSession(Math.round(doneS / 60), t.link, t.label);
   beep();
-  if (wasFocus) { t.count = (t.count || 0) + 1; t.mode = t.count % 4 === 0 ? 'long' : 'short'; toast(doneS >= 60 ? 'Focus complete. Take a break.' : 'Session too short to log.', 'ok'); }
+  if (wasFocus) { t.count = (t.count || 0) + 1; t.mode = t.count % (t.every || 4) === 0 ? 'long' : 'short'; toast(doneS >= 60 ? 'Focus complete. Take a break.' : 'Session too short to log.', 'ok'); }
   else { t.mode = 'focus'; toast('Break over. Back to the gate.'); }
-  t.endAt = null; t.left = tTotal(); save(true); app.render();
+  t.endAt = null; t.extra = 0; t.left = tTotal();
+  if (t.autoBreak) t.endAt = Date.now() + t.left * 1000;
+  save(true); app.render();
 }
+function addFive() { const t = T(); t.extra = (t.extra || 0) + 300; if (t.endAt) t.endAt += 300000; else t.left += 300; save(true); app.render(); }
+function setMins(m, v) { const t = T(); v = Math.max(1, Math.min(240, Math.round(v) || 1)); t.mins[m] = v; if (!t.endAt && t.mode === m) { t.extra = 0; t.left = tTotal(); } save(true); }
+const PRESETS = [[25, 5, 15], [50, 10, 20], [90, 20, 30]];
 export function logSession(mins, link, label, date) {
   let project = '', quest = '';
   if (link && link.startsWith('q:')) { quest = link.slice(2); const q = S.quests.find(x => x.id === quest); if (q) { project = q.project; label = label || q.title; } }
@@ -66,9 +71,15 @@ function render() {
     <div class="chips">${[['focus', 'Focus'], ['short', 'Short break'], ['long', 'Long break']].map(m => `<button class="chip ${t.mode === m[0] ? 'on' : ''}" data-act="tMode" data-v="${m[0]}">${m[1]} · ${t.mins[m[0]]}m</button>`).join('')}</div>
     <label class="f">Working on<select data-ch="tLink">${linkOpts(t.link)}</select></label>
     <label class="f">Label<input data-in="tLabel" value="${esc(t.label)}" placeholder="What are you focusing on?"></label>
-    <div class="row">${run ? `<button class="btn pri" data-act="tPause">Pause</button>` : `<button class="btn pri" data-act="tStart">${l < tot ? 'Resume' : 'Start'}</button>`}<button class="btn" data-act="tReset">Reset</button>${l < tot ? `<button class="btn" data-act="tFinish">Finish now</button>` : ''}</div>
-    <details><summary class="hint" style="cursor:pointer">Timer lengths</summary><div class="fgrid" style="margin-top:.5rem">${['focus', 'short', 'long'].map(m => `<label class="f">${m} (min)<input type="number" min="1" max="240" value="${t.mins[m]}" data-ch="tMins" data-v="${m}"></label>`).join('')}</div></details>
+    <div class="row">${run ? `<button class="btn pri" data-act="tPause">Pause</button>` : `<button class="btn pri" data-act="tStart">${l < tot ? 'Resume' : 'Start'}</button>`}<button class="btn" data-act="tReset">Reset</button>${l < tot ? `<button class="btn" data-act="tFinish">Finish now</button>` : ''}<button class="btn" data-act="tPlus5" title="Add 5 minutes to this timer">+5 min</button></div>
+
    </div></div></section>
+  <section class="panel"><h2>Focus &amp; break lengths</h2>
+   <div class="lens">${[['focus', 'Focus', 5], ['short', 'Short break', 1], ['long', 'Long break', 5]].map(([m, lab, st]) => `<div class="len"><span class="hint" style="margin:0">${lab}</span><div class="stepper"><button class="btn sm" data-act="tStep" data-v="${m}" data-d="-${st}" aria-label="Shorter ${lab}">−</button><input type="number" min="1" max="240" value="${t.mins[m]}" data-ch="tMins" data-v="${m}" aria-label="${lab} minutes"><button class="btn sm" data-act="tStep" data-v="${m}" data-d="${st}" aria-label="Longer ${lab}">+</button></div><span class="hint" style="margin:0">min</span></div>`).join('')}</div>
+   <div class="row" style="margin-top:.8rem"><span class="hint" style="margin:0">Presets</span>${PRESETS.map(p => { const on = p[0] === t.mins.focus && p[1] === t.mins.short && p[2] === t.mins.long; return `<button class="chip ${on ? 'on' : ''}" data-act="tPreset" data-v="${p.join(',')}">${p[0]} / ${p[1]}</button>`; }).join('')}</div>
+   <div class="fgrid" style="margin-top:.8rem;align-items:center"><label class="f">Long break after every<span class="row" style="flex-wrap:nowrap"><input type="number" min="2" max="10" value="${t.every || 4}" data-ch="tEvery" style="width:5rem"><span>focus sessions</span></span></label>
+   <label class="row" style="font-size:.9rem;color:var(--dim)"><input type="checkbox" data-ch="tAuto" ${t.autoBreak ? 'checked' : ''}> Start the next timer automatically</label></div>
+   <p class="hint" style="margin:.6rem 0 0">Changes apply to the next timer. Use +5 min to stretch the one that's running.</p></section>
   <section class="panel"><div class="ph">Day planner<span class="sp"></span><button class="btn sm" data-act="planD" data-v="-1" aria-label="Previous day">‹</button><input type="date" value="${V.plan}" data-ch="planDate" style="width:auto;min-height:2rem;padding:.2rem .4rem;font-size:.85rem"><button class="btn sm" data-act="planD" data-v="1" aria-label="Next day">›</button>${V.plan !== td ? `<button class="btn sm" data-act="planToday">Today</button>` : ''}</div>
    <div>${blocks.map(b => { const now = V.plan === td && b.s <= nm && nm < b.e; return `<div class="blk ${now ? 'now' : ''} ${b.done ? 'done' : ''}"><div class="tm">${b.s}<small>${b.e} · ${fmtM(hmMins(b.s, b.e))}</small></div><div><div class="bl" style="font-weight:600;overflow-wrap:anywhere">${esc(b.l)}</div><div class="meta">${pTag(b.p)}${now ? '<span class="tag" style="--c:var(--gold)">now</span>' : ''}</div></div><div class="row" style="gap:.2rem;flex-wrap:nowrap"><button class="chk ${b.done ? 'on' : ''}" data-act="blkDone" data-id="${b.id}" aria-label="Done">${b.done ? '✓' : ''}</button><button class="x" data-act="blkFocus" data-id="${b.id}" title="Focus on this block" aria-label="Focus">▶</button><button class="x" data-act="blkDel" data-id="${b.id}" aria-label="Delete">✕</button></div></div>`; }).join('') || empty('Nothing planned. Block out your day below.')}</div>
    <form class="fgrid" data-form="blk" style="margin-top:.9rem;align-items:end"><label class="f">Start<input type="time" id="bS" value="${nextHalf()}" required></label><label class="f">End<input type="time" id="bE" value="${addMin(nextHalf(), 60)}" required></label><label class="f" style="grid-column:span 2">What<input id="bL" placeholder="Deep work: proposal draft" required></label><label class="f">Project<select id="bP">${projOpts('')}</select></label><button class="btn pri">Add block</button></form></section>
@@ -85,18 +96,22 @@ const blk = id => S.blocks.find(x => x.id === id);
 export default {
   id: 'time', label: 'Time', render,
   actions: {
-    tStart, tPause, tReset, tMode: el => tMode(el.dataset.v),
+    tStart, tPause, tReset, tMode: el => tMode(el.dataset.v), tPlus5: addFive,
+    tStep: el => { const m = el.dataset.v; setMins(m, T().mins[m] + (+el.dataset.d)); app.render(); },
+    tPreset: el => { const [f, sh, lo] = el.dataset.v.split(',').map(Number); setMins('focus', f); setMins('short', sh); setMins('long', lo); toast(`Timer set to ${f} min focus, ${sh} min break`, 'ok'); app.render(); },
     tFinish: () => { if (confirm('Finish this session now and log the time so far?')) tFinish(); },
     planD: el => { V.plan = addDays(V.plan, +el.dataset.v); app.render(); }, planToday: () => { V.plan = today(); app.render(); },
     blkDone: el => { const b = blk(el.dataset.id); if (b) { b.done = !b.done; touch(b); app.render(); } },
     blkDel: el => { removeItem('blocks', el.dataset.id); app.render(); },
-    blkFocus: el => { const b = blk(el.dataset.id); if (!b) return; const t = T(); t.label = b.l; t.link = b.p ? 'p:' + b.p : ''; t.mode = 'focus'; t.mins.focus = Math.max(5, Math.min(240, hmMins(b.s, b.e) || 25)); t.left = tTotal(); t.endAt = null; tStart(); toast('Focus started for ' + b.l, 'ok'); },
+    blkFocus: el => { const b = blk(el.dataset.id); if (!b) return; const t = T(); t.label = b.l; t.link = b.p ? 'p:' + b.p : ''; t.mode = 'focus'; t.mins.focus = Math.max(5, Math.min(240, hmMins(b.s, b.e) || 25)); t.extra = 0; t.left = tTotal(); t.endAt = null; tStart(); toast('Focus started for ' + b.l, 'ok'); },
     delS: el => { const s = S.sessions.find(x => x.id === el.dataset.id); if (!s || !confirm('Delete this session?')) return; undo(entries('focus', s.id)[0]); removeItem('sessions', s.id); app.render(); }
   },
   inputs: { tLabel: el => { T().label = el.value; save(true); } },
   changes: {
     tLink: el => { T().link = el.value; save(true); },
-    tMins: el => { const v = Math.max(1, Math.min(240, parseInt(el.value) || 1)), t = T(); t.mins[el.dataset.v] = v; if (!t.endAt && t.mode === el.dataset.v) t.left = v * 60; save(true); app.render(); },
+    tMins: el => { setMins(el.dataset.v, parseInt(el.value)); app.render(); },
+    tEvery: el => { T().every = Math.max(2, Math.min(10, parseInt(el.value) || 4)); save(true); app.render(); },
+    tAuto: el => { T().autoBreak = el.checked; save(true); },
     planDate: el => { if (el.value) { V.plan = el.value; app.render(); } }
   },
   forms: {
