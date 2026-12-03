@@ -37,3 +37,13 @@ export const allClearToday = () => entries('allclear', 'day').some(e => e.k === 
 
 export const focusTotal = () => S.sessions.reduce((a, s) => a + s.mins, 0);
 export const mediaIds = () => { const out = []; for (const n of S.notes) for (const s of n.sections) out.push(...s.media); return out; };
+
+// Quest steps (sub-tasks). A step stores the period it was ticked in, so steps on
+// repeating quests reset each day / week / month together with the quest.
+export function periodKey(q) {
+  if (!q.repeat || q.cat === 'goal') return 'x';
+  const t = today();
+  return q.cat === 'daily' ? t : q.cat === 'weekly' ? wk(t) : t.slice(0, 7);
+}
+export const subDone = (q, s) => s.done === periodKey(q);
+export const subProgress = q => { const ss = q.subs || []; return { n: ss.length, done: ss.filter(s => subDone(q, s)).length }; };

@@ -19,7 +19,7 @@ export const fresh = () => ({
 });
 export const freshLocal = () => ({
   ui: { theme: 'abyss', fs: 16, w: 1440, accent: '' },
-  timer: { mode: 'focus', mins: { focus: 25, short: 5, long: 15 }, endAt: null, left: 1500, link: '', label: '', count: 0 },
+  timer: { mode: 'focus', mins: { focus: 25, short: 5, long: 15 }, endAt: null, left: 1500, link: '', label: '', count: 0, every: 4, extra: 0, autoBreak: false },
   pinHash: null, lastBackup: null,
   sync: null, // {owner, repo, token}
   meta: { lastSync: 0, lastErr: '', uploaded: {}, purged: {}, tooBig: {} }
