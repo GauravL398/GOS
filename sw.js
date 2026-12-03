@@ -1,6 +1,6 @@
 // Service worker: makes GOS open with no internet.
 // When you change any app file, bump VERSION so every device picks up the update.
-const VERSION = 'gos-v1.0.0';
+const VERSION = 'gos-v1.1.0';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/main.js', './js/app.js', './js/util.js', './js/config.js', './js/db.js', './js/store.js', './js/progress.js',
