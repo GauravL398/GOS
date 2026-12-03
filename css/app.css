@@ -201,3 +201,18 @@ label.f{display:grid;gap:.3rem;font-size:.8rem;color:var(--dim)}
 .okline{color:var(--ok);font-size:.85rem}
 .badline{color:var(--bad);font-size:.85rem}
 @media(max-width:600px){.syncpill{font-size:.6rem;padding:.2rem .45rem}.bar{gap:.6rem}}
+
+/* quest steps */
+.chip.steps{min-height:1.6rem;padding:.12rem .5rem;font-size:.68rem}
+.subs{display:grid;gap:.3rem;margin-top:.45rem;padding-left:.2rem;border-left:2px solid color-mix(in srgb,var(--ok) 45%,var(--line))}
+.stp{display:flex;align-items:center;gap:.5rem;padding:.1rem 0 .1rem .5rem}
+.stp .st{flex:1;font-size:.92rem;overflow-wrap:anywhere}
+.stp.done .st{text-decoration:line-through;color:var(--dim)}
+.chk.small{width:1.3rem;height:1.3rem;font-size:.75rem;border-color:var(--ok)}.chk.small.on{background:var(--ok);box-shadow:0 0 .5rem var(--ok)}
+.subs form{padding-left:.5rem}
+/* timer lengths */
+.lens{display:grid;gap:.5rem}
+.len{display:grid;grid-template-columns:7rem auto 1fr;gap:.6rem;align-items:center}
+.stepper{display:flex;align-items:center;gap:.3rem}
+.stepper input{width:4.2rem;text-align:center;font-family:var(--m);min-height:2.4rem}
+.stepper .btn{width:2.4rem;min-height:2.4rem;font-size:1.1rem;padding:0}
